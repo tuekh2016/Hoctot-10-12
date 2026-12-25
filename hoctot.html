@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Học Tốt 10–12 – Văn Toán Lý Hoá Anh</title>
+<title>Học Tốt 10–12</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-title" content="Học Tốt 10-12">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,14 +12,12 @@
 @media (prefers-color-scheme:dark){:root{--bg:#161616;--card:#222;--tx:#eee;--mu:#9a9a94;--bd:#3a3a38;--ac:#5b9bff;--ok:#4cc16b;--er:#ff7b72;--wn:#ffb74d;--bar:#27406b;color-scheme:dark}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:760px;margin:0 auto;padding:12px 12px 70px}
-h1{font-size:18px;margin:4px 0 10px}h2{font-size:15px;margin:10px 0 6px}h3{font-size:14px;margin:8px 0 4px}
+h1{font-size:18px;margin:4px 0 10px}h2{font-size:15px;margin:10px 0 6px}
 nav{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px}
 nav button{flex:0 0 auto;white-space:nowrap;font-size:14px;padding:7px 12px}
 button,input,select,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
 button{cursor:pointer}button.on,button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
 button.sm{padding:4px 8px;font-size:13px}
-button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
-button.er{background:var(--er);border-color:var(--er);color:#fff}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -50,13 +48,13 @@ input,select,textarea{width:100%}
 
 <div id="loginBox">
   <h1>📚 Học Tốt 10–12</h1>
-  <p class="mu">Nhập mã của bạn để vào học</p>
+  <p class="mu" id="loginHint">Nhập mã học sinh để vào học</p>
   <div class="card">
     <input id="codeInput" inputmode="numeric" placeholder="Mã 6 số" maxlength="6">
     <button class="pri" id="loginBtn" style="width:100%;margin-top:10px">Vào học</button>
     <p id="loginErr" class="er" style="margin:8px 0 0"></p>
   </div>
-  <p class="mu">Học sinh: mã 6 số do quản trị cấp<br>Quản trị: mã 943558</p>
+  <p class="mu" id="loginNote"></p>
 </div>
 
 <div id="app" class="hid">
@@ -72,9 +70,7 @@ input,select,textarea{width:100%}
     <button data-t="result">Kết quả</button>
     <button data-t="admin" class="hid">Quản trị</button>
   </nav>
-
   <section id="home"><div id="homeBody"></div></section>
-
   <section id="learn" class="hid">
     <div class="card">
       <div class="grid">
@@ -84,7 +80,6 @@ input,select,textarea{width:100%}
     </div>
     <div id="learnBody"></div>
   </section>
-
   <section id="practice" class="hid">
     <div class="card">
       <div class="grid">
@@ -94,10 +89,8 @@ input,select,textarea{width:100%}
     </div>
     <div id="practiceBody"></div>
   </section>
-
   <section id="exam" class="hid"><div id="examBody"></div></section>
   <section id="result" class="hid"><div id="resultBody"></div></section>
-
   <section id="admin" class="hid">
     <div class="subtabs" id="adSubTabs">
       <button data-sub="hs" class="on">Học sinh</button>
@@ -119,28 +112,41 @@ const cfg={apiKey:"AIzaSyBFR5W9vnz6t0FT4C1GiJk7Au9UfpJAAEo",authDomain:"quan-ly-
 const app=initializeApp(cfg),db=getFirestore(app),auth=getAuth(app);
 
 const ADMIN_CODE="943558";
+const ADMIN_LINK=new URLSearchParams(location.search).get("admin")==="1";
+
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nowStr=()=>new Date().toLocaleString("vi-VN");
+const norm=s=>String(s||"").trim().toLowerCase().replace(/\s+/g," ");
 
 let role="guest",me=null;
 let students=[],lessons=[],questions=[],exams=[],attempts=[],got=0;
 let adSub="hs";
 let curExam=null,examTimer=null,examEnd=0;
-
 const fail=e=>alert("Lỗi: "+(e&&e.message||e));
+
+if(!ADMIN_LINK){
+  $("#loginHint").textContent="Nhập mã 6 số của học sinh để vào học";
+  $("#loginNote").textContent="Mã do quản trị cấp.";
+  $("#codeInput").placeholder="Mã 6 số";
+}
 
 $("#loginBtn").onclick=async()=>{
   const code=$("#codeInput").value.trim();
   $("#loginErr").textContent="";
   if(!code){$("#loginErr").textContent="Nhập mã của bạn.";return}
-  if(code===ADMIN_CODE){localStorage.setItem("ht_code",code);location.reload();return}
+  if(ADMIN_LINK && code===ADMIN_CODE){
+    localStorage.setItem("ht_code",code);localStorage.setItem("ht_admin","1");location.reload();return;
+  }
+  if(!ADMIN_LINK && code===ADMIN_CODE){
+    $("#loginErr").textContent="Link này chỉ dành cho học sinh.";return;
+  }
   const found=students.find(s=>s.code===code);
   if(!found){$("#loginErr").textContent="Mã không đúng.";return}
-  localStorage.setItem("ht_code",code);location.reload();
+  localStorage.setItem("ht_code",code);localStorage.removeItem("ht_admin");location.reload();
 };
 $("#codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("#loginBtn").click()});
-$("#logoutBtn").onclick=()=>{localStorage.removeItem("ht_code");location.reload()};
+$("#logoutBtn").onclick=()=>{localStorage.removeItem("ht_code");localStorage.removeItem("ht_admin");location.reload()};
 
 function selectTab(t){
   $$("#nav button[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));
@@ -167,21 +173,21 @@ async function seedIfEmpty(){
     {subject:"Anh",grade:"10",chapter:"Unit 1 – A day in the life",title:"Vocabulary & Grammar",theory:"peasant (nông dân), pump (bơm), harrow (bừa).\nPresent Simple: S + V(s/es).",order:1}
   ];
   for(const l of L)await addDoc(collection(db,"lessons"),l);
-
   const Q=[
-    {subject:"Toán",grade:"10",chapter:"Chương 1 – Mệnh đề, tập hợp",text:"Mệnh đề nào sau đây đúng?",options:["3 là số chẵn","2 là số nguyên tố","1 là số nguyên tố","Mọi số lẻ chia hết cho 3"],answer:1,explain:"2 chỉ chia hết cho 1 và chính nó."},
-    {subject:"Toán",grade:"10",chapter:"Chương 1 – Mệnh đề, tập hợp",text:"Phủ định của 'Mọi số tự nhiên đều chia hết cho 2' là:",options:["Không có số tự nhiên nào chia hết cho 2","Có ít nhất một số tự nhiên không chia hết cho 2","Mọi số tự nhiên đều không chia hết cho 2","Mọi số tự nhiên chia hết cho 3"],answer:1,explain:"Phủ định của ∀x P(x) là ∃x ¬P(x)."},
-    {subject:"Toán",grade:"10",chapter:"Chương 2 – Hàm số bậc nhất, bậc hai",text:"Hàm số nào là hàm chẵn?",options:["y=x³+x","y=x²+1","y=x+1","y=√x"],answer:1,explain:"f(-x)=(-x)²+1=x²+1=f(x)."},
-    {subject:"Lý",grade:"10",chapter:"Chương 1 – Động học chất điểm",text:"Vận tốc trung bình tính bằng:",options:["v=s/t","v=t/s","v=s.t","v=s/t²"],answer:0,explain:"v_tb = quãng đường/thời gian."},
-    {subject:"Lý",grade:"10",chapter:"Chương 1 – Động học chất điểm",text:"Chuyển động cơ là:",options:["Sự thay đổi vị trí theo thời gian so với vật mốc","Sự thay đổi vận tốc","Sự thay đổi khối lượng","Sự thay đổi hình dạng"],answer:0,explain:"Định nghĩa chuyển động cơ."},
-    {subject:"Hoá",grade:"10",chapter:"Chương 1 – Nguyên tử",text:"Nguyên tử trung hoà về điện vì:",options:["Số p = số e","Số p = số n","Số n = số e","Số hạt nhân = số vỏ"],answer:0,explain:"p (+1) và e (-1) cân bằng."},
-    {subject:"Hoá",grade:"10",chapter:"Chương 1 – Nguyên tử",text:"Hạt mang điện tích dương trong nguyên tử:",options:["Electron","Proton","Nơtron","Photon"],answer:1,explain:"Proton mang điện tích +1."},
-    {subject:"Văn",grade:"10",chapter:"Văn bản",text:"Đăm Săn chiến thắng Mtao Mxây thể hiện:",options:["Sức mạnh và lòng dũng cảm của người anh hùng","Tính keo kiệt","Sự yếu đuối","Sự cô đơn"],answer:0,explain:"Sử thi ca ngợi người anh hùng."},
-    {subject:"Anh",grade:"10",chapter:"Unit 1 – A day in the life",text:"He ___ up at 5 a.m. every day.",options:["get","gets","getting","got"],answer:1,explain:"Chủ ngữ He → V thêm s/es."},
-    {subject:"Anh",grade:"10",chapter:"Unit 1 – A day in the life",text:"Which word means 'nông dân'?",options:["peasant","pump","harrow","plot"],answer:0,explain:"peasant = nông dân."}
+    {subject:"Toán",grade:"10",chapter:"Chương 1 – Mệnh đề, tập hợp",type:"mcq",text:"Mệnh đề nào sau đây đúng?",options:["3 là số chẵn","2 là số nguyên tố","1 là số nguyên tố","Mọi số lẻ chia hết cho 3"],answer:1,explain:"2 chỉ chia hết cho 1 và chính nó."},
+    {subject:"Toán",grade:"10",chapter:"Chương 1 – Mệnh đề, tập hợp",type:"mcq",text:"Phủ định của 'Mọi số tự nhiên đều chia hết cho 2' là:",options:["Không có số tự nhiên nào chia hết cho 2","Có ít nhất một số tự nhiên không chia hết cho 2","Mọi số tự nhiên đều không chia hết cho 2","Mọi số tự nhiên chia hết cho 3"],answer:1,explain:"Phủ định của ∀x P(x) là ∃x ¬P(x)."},
+    {subject:"Toán",grade:"10",chapter:"Chương 2 – Hàm số bậc nhất, bậc hai",type:"mcq",text:"Hàm số nào là hàm chẵn?",options:["y=x³+x","y=x²+1","y=x+1","y=√x"],answer:1,explain:"f(-x)=(-x)²+1=x²+1=f(x)."},
+    {subject:"Lý",grade:"10",chapter:"Chương 1 – Động học chất điểm",type:"mcq",text:"Vận tốc trung bình tính bằng:",options:["v=s/t","v=t/s","v=s.t","v=s/t²"],answer:0,explain:"v_tb = quãng đường/thời gian."},
+    {subject:"Lý",grade:"10",chapter:"Chương 1 – Động học chất điểm",type:"mcq",text:"Chuyển động cơ là:",options:["Sự thay đổi vị trí theo thời gian so với vật mốc","Sự thay đổi vận tốc","Sự thay đổi khối lượng","Sự thay đổi hình dạng"],answer:0,explain:"Định nghĩa chuyển động cơ."},
+    {subject:"Hoá",grade:"10",chapter:"Chương 1 – Nguyên tử",type:"mcq",text:"Nguyên tử trung hoà về điện vì:",options:["Số p = số e","Số p = số n","Số n = số e","Số hạt nhân = số vỏ"],answer:0,explain:"p (+1) và e (-1) cân bằng."},
+    {subject:"Hoá",grade:"10",chapter:"Chương 1 – Nguyên tử",type:"mcq",text:"Hạt mang điện tích dương trong nguyên tử:",options:["Electron","Proton","Nơtron","Photon"],answer:1,explain:"Proton mang điện tích +1."},
+    {subject:"Văn",grade:"10",chapter:"Văn bản",type:"mcq",text:"Đăm Săn chiến thắng Mtao Mxây thể hiện:",options:["Sức mạnh và lòng dũng cảm của người anh hùng","Tính keo kiệt","Sự yếu đuối","Sự cô đơn"],answer:0,explain:"Sử thi ca ngợi người anh hùng."},
+    {subject:"Anh",grade:"10",chapter:"Unit 1 – A day in the life",type:"mcq",text:"He ___ up at 5 a.m. every day.",options:["get","gets","getting","got"],answer:1,explain:"Chủ ngữ He → V thêm s/es."},
+    {subject:"Anh",grade:"10",chapter:"Unit 1 – A day in the life",type:"mcq",text:"Which word means 'nông dân'?",options:["peasant","pump","harrow","plot"],answer:0,explain:"peasant = nông dân."},
+    {subject:"Anh",grade:"10",chapter:"Unit 1 – A day in the life",type:"fill",text:"Điền từ tiếng Anh: 'nông dân' = ___",answerText:"peasant",explain:"peasant = nông dân."},
+    {subject:"Toán",grade:"10",chapter:"Chương 1 – Mệnh đề, tập hợp",type:"fill",text:"Số nguyên tố nhỏ nhất là ___",answerText:"2",explain:"2 là số nguyên tố nhỏ nhất."}
   ];
   for(const q of Q)await addDoc(collection(db,"questions"),q);
-
   const qs2=await getDocs(collection(db,"questions"));
   const ids=qs2.docs.slice(0,5).map(d=>d.id);
   await addDoc(collection(db,"exams"),{title:"Đề mẫu tổng hợp (5 câu)",subject:"Tổng hợp",grade:"10",questionIds:ids,timeLimit:600});
@@ -227,41 +233,57 @@ function renderPractice(){
   const g=$("#prGrade").value,s=$("#prSubject").value;
   const list=questions.filter(q=>q.grade==g&&q.subject===s);
   if(!list.length){$("#practiceBody").innerHTML=`<div class="card mu">Chưa có câu hỏi cho ${s} lớp ${g}.</div>`;return}
-  let h=`<div class="card"><b>${s} lớp ${g} – ${list.length} câu</b><div class="mu">Chọn đáp án rồi nộp bài.</div></div>`;
+  let h=`<div class="card"><b>${s} lớp ${g} – ${list.length} câu</b><div class="mu">Chọn đáp án hoặc điền từ rồi nộp bài.</div></div>`;
   list.forEach((q,i)=>{
-    h+=`<div class="qbox" data-qid="${q.id}">
-      <div><b>Câu ${i+1}.</b> ${esc(q.text)} <span class="tag">${esc(q.chapter||"")}</span></div>`;
-    q.options.forEach((o,j)=>{
-      h+=`<label class="opt"><input type="radio" name="q_${q.id}" value="${j}"> ${String.fromCharCode(65+j)}. ${esc(o)}</label>`;
-    });
+    h+=`<div class="qbox" data-qid="${q.id}"><div><b>Câu ${i+1}.</b> ${esc(q.text)} <span class="tag">${esc(q.chapter||"")}</span> ${q.type==="fill"?'<span class="tag wn">Điền từ</span>':""}</div>`;
+    if(q.type==="fill"){
+      h+=`<input data-fill="${q.id}" placeholder="Nhập câu trả lời...">`;
+    }else{
+      q.options.forEach((o,j)=>{
+        h+=`<label class="opt"><input type="radio" name="q_${q.id}" value="${j}"> ${String.fromCharCode(65+j)}. ${esc(o)}</label>`;
+      });
+    }
     h+=`</div>`;
   });
   h+=`<button class="pri" id="submitPractice" style="width:100%">Nộp bài & chấm điểm</button>`;
   $("#practiceBody").innerHTML=h;
-  $("#practiceBody").querySelectorAll(".opt").forEach(l=>{
-    l.onclick=()=>{
-      const name=l.querySelector("input").name;
-      $("#practiceBody").querySelectorAll(`input[name="${name}"]`).forEach(r=>r.parentElement.classList.remove("sel"));
-      l.classList.add("sel");
-    };
-  });
+  bindOpts($("#practiceBody"));
   $("#submitPractice").onclick=()=>submitPractice(list,g,s);
 }
 
+function bindOpts(container){
+  container.querySelectorAll(".opt").forEach(l=>{
+    l.onclick=()=>{
+      const inp=l.querySelector("input");
+      if(!inp)return;
+      const name=inp.name;
+      container.querySelectorAll(`input[name="${name}"]`).forEach(r=>r.parentElement.classList.remove("sel"));
+      l.classList.add("sel");
+    };
+  });
+}
+
 async function submitPractice(list,g,s){
-  const answers=[];
-  let score=0;
+  const answers=[];let score=0;
   list.forEach(q=>{
-    const sel=$(`input[name="q_${q.id}"]:checked`);
-    const chosen=sel?+sel.value:-1;
-    const ok=chosen===q.answer;
+    let chosen,ok;
+    if(q.type==="fill"){
+      const v=$(containerSelectorFor(q.id)+` input[data-fill="${q.id}"]`)?.value||"";
+      chosen=v;
+      ok=norm(v)===norm(q.answerText);
+    }else{
+      const sel=$(`input[name="q_${q.id}"]:checked`);
+      chosen=sel?+sel.value:-1;
+      ok=chosen===q.answer;
+    }
     if(ok)score++;
     answers.push({qid:q.id,chosen,ok});
   });
-  const att={studentCode:me.code,type:"practice",subject:s,grade:g,score,total:list.length,at:nowStr(),answers,details:list.map(q=>({text:q.text,options:q.options,answer:q.answer,explain:q.explain,chapter:q.chapter}))};
+  const att={studentCode:me.code,type:"practice",subject:s,grade:g,score,total:list.length,at:nowStr(),answers,details:list.map(q=>({type:q.type||"mcq",text:q.text,options:q.options||[],answer:q.answer,answerText:q.answerText,explain:q.explain,chapter:q.chapter}))};
   try{await addDoc(collection(db,"attempts"),att);}catch(e){fail(e)}
   showReview(att);
 }
+function containerSelectorFor(){return "#practiceBody"}
 
 function renderExamList(){
   let h=`<div class="card"><h2>📝 Đề luyện thi</h2>`;
@@ -280,22 +302,20 @@ function startExam(id){
   if(!qlist.length){alert("Đề không có câu hỏi.");return}
   curExam={ex,qlist};
   examEnd=Date.now()+(ex.timeLimit||600)*1000;
-  let h=`<div class="card"><b>${esc(ex.title)}</b><div class="mu" id="exTimer">Thời gian còn lại: ...</div></div>`;
+  let h=`<div class="card"><b>${esc(ex.title)}</b><div class="mu" id="exTimer">Thời gian: ...</div></div>`;
   qlist.forEach((q,i)=>{
-    h+=`<div class="qbox"><div><b>Câu ${i+1}.</b> ${esc(q.text)}</div>`;
-    q.options.forEach((o,j)=>{h+=`<label class="opt"><input type="radio" name="ex_${q.id}" value="${j}"> ${String.fromCharCode(65+j)}. ${esc(o)}</label>`});
+    h+=`<div class="qbox" data-qid="${q.id}"><div><b>Câu ${i+1}.</b> ${esc(q.text)} ${q.type==="fill"?'<span class="tag wn">Điền từ</span>':""}</div>`;
+    if(q.type==="fill"){
+      h+=`<input data-fill="${q.id}" placeholder="Nhập câu trả lời...">`;
+    }else{
+      q.options.forEach((o,j)=>{h+=`<label class="opt"><input type="radio" name="ex_${q.id}" value="${j}"> ${String.fromCharCode(65+j)}. ${esc(o)}</label>`});
+    }
     h+=`</div>`;
   });
   h+=`<button class="pri" id="submitExam" style="width:100%">Nộp bài</button>`;
   $("#examRoom").innerHTML=h;
   $("#examRoom").scrollIntoView({behavior:"smooth"});
-  $("#examRoom").querySelectorAll(".opt").forEach(l=>{
-    l.onclick=()=>{
-      const name=l.querySelector("input").name;
-      $("#examRoom").querySelectorAll(`input[name="${name}"]`).forEach(r=>r.parentElement.classList.remove("sel"));
-      l.classList.add("sel");
-    };
-  });
+  bindOpts($("#examRoom"));
   $("#submitExam").onclick=()=>submitExam();
   clearInterval(examTimer);
   examTimer=setInterval(()=>{
@@ -310,19 +330,24 @@ async function submitExam(){
   clearInterval(examTimer);
   if(!curExam)return;
   const {ex,qlist}=curExam;
-  let score=0;
-  const answers=[];
+  let score=0;const answers=[];
   qlist.forEach(q=>{
-    const sel=$(`input[name="ex_${q.id}"]:checked`);
-    const chosen=sel?+sel.value:-1;
-    const ok=chosen===q.answer;
+    let chosen,ok;
+    if(q.type==="fill"){
+      const v=$(`#examRoom input[data-fill="${q.id}"]`)?.value||"";
+      chosen=v;
+      ok=norm(v)===norm(q.answerText);
+    }else{
+      const sel=$(`input[name="ex_${q.id}"]:checked`);
+      chosen=sel?+sel.value:-1;
+      ok=chosen===q.answer;
+    }
     if(ok)score++;
     answers.push({qid:q.id,chosen,ok});
   });
-  const att={studentCode:me.code,type:"exam",refId:ex.id,subject:ex.subject,grade:ex.grade,score,total:qlist.length,at:nowStr(),answers,details:qlist.map(q=>({text:q.text,options:q.options,answer:q.answer,explain:q.explain,chapter:q.chapter}))};
+  const att={studentCode:me.code,type:"exam",refId:ex.id,subject:ex.subject,grade:ex.grade,score,total:qlist.length,at:nowStr(),answers,details:qlist.map(q=>({type:q.type||"mcq",text:q.text,options:q.options||[],answer:q.answer,answerText:q.answerText,explain:q.explain,chapter:q.chapter}))};
   try{await addDoc(collection(db,"attempts"),att);}catch(e){fail(e)}
-  curExam=null;
-  $("#examRoom").innerHTML="";
+  curExam=null;$("#examRoom").innerHTML="";
   showReview(att);
 }
 
@@ -332,10 +357,7 @@ function showReview(att){
   const cls=pct>=70?"ok":pct>=50?"wn":"er";
   const wrongChapters={};
   att.answers.forEach((a,i)=>{
-    if(!a.ok){
-      const ch=att.details[i].chapter||"Khác";
-      wrongChapters[ch]=(wrongChapters[ch]||0)+1;
-    }
+    if(!a.ok){const ch=att.details[i].chapter||"Khác";wrongChapters[ch]=(wrongChapters[ch]||0)+1;}
   });
   let h=`<div class="card"><h2>📋 Phiếu nhận xét</h2>
     <div class="kpi">
@@ -355,14 +377,20 @@ function showReview(att){
   att.details.forEach((d,i)=>{
     const a=att.answers[i];
     h+=`<div class="qbox"><div><b>Câu ${i+1}.</b> ${esc(d.text)}</div>`;
-    d.options.forEach((o,j)=>{
-      let cl="";
-      if(j===d.answer)cl="right";
-      else if(j===a.chosen&&!a.ok)cl="wrong";
-      h+=`<div class="opt ${cl}">${String.fromCharCode(65+j)}. ${esc(o)} ${j===a.chosen?"(Bạn chọn)":""}</div>`;
-    });
-    if(!a.ok)h+=`<div class="er"><b>Sai.</b> Đáp án đúng: ${String.fromCharCode(65+d.answer)}. ${esc(d.options[d.answer])}</div>`;
-    else h+=`<div class="ok"><b>Đúng!</b></div>`;
+    if(d.type==="fill"){
+      h+=`<div>Bạn trả lời: <b>${esc(a.chosen||"(bỏ trống)")}</b></div>`;
+      if(!a.ok)h+=`<div class="er"><b>Sai.</b> Đáp án đúng: <b>${esc(d.answerText||"")}</b></div>`;
+      else h+=`<div class="ok"><b>Đúng!</b></div>`;
+    }else{
+      d.options.forEach((o,j)=>{
+        let cl="";
+        if(j===d.answer)cl="right";
+        else if(j===a.chosen&&!a.ok)cl="wrong";
+        h+=`<div class="opt ${cl}">${String.fromCharCode(65+j)}. ${esc(o)} ${j===a.chosen?"(Bạn chọn)":""}</div>`;
+      });
+      if(!a.ok)h+=`<div class="er"><b>Sai.</b> Đáp án đúng: ${String.fromCharCode(65+d.answer)}. ${esc(d.options[d.answer])}</div>`;
+      else h+=`<div class="ok"><b>Đúng!</b></div>`;
+    }
     if(d.explain)h+=`<div class="mu">Giải thích: ${esc(d.explain)}</div>`;
     h+=`</div>`;
   });
@@ -454,30 +482,48 @@ function renderAdminLesson(){
 function renderAdminQuestion(){
   let h=`<div class="card"><h2>❓ Câu hỏi (${questions.length})</h2>`;
   questions.forEach(q=>{
-    h+=`<div class="bk"><div><b>${esc(q.text)}</b><div class="mu">${esc(q.subject)} · Lớp ${esc(q.grade)} · ${esc(q.chapter)}</div></div><button class="sm" data-delq="${q.id}">Xoá</button></div>`;
+    h+=`<div class="bk"><div><b>${esc(q.text)}</b><div class="mu">${esc(q.subject)} · Lớp ${esc(q.grade)} · ${esc(q.chapter)} · ${q.type==="fill"?"Điền từ":"Trắc nghiệm"}</div></div><button class="sm" data-delq="${q.id}">Xoá</button></div>`;
   });
   h+=`</div><div class="card"><h2>Thêm câu hỏi</h2>
     <div class="grid">
       <div><label>Môn</label><select id="qSubj"><option>Toán</option><option>Lý</option><option>Hoá</option><option>Văn</option><option>Anh</option></select></div>
       <div><label>Lớp</label><select id="qGrade"><option>10</option><option>11</option><option>12</option></select></div>
     </div>
+    <div style="margin-top:8px"><label>Dạng câu</label><select id="qType"><option value="mcq">Trắc nghiệm</option><option value="fill">Tự luận / Điền từ</option></select></div>
     <div style="margin-top:8px"><label>Chương</label><input id="qChap"></div>
     <div style="margin-top:8px"><label>Nội dung</label><input id="qText"></div>
-    <div class="grid" style="margin-top:8px">
-      <div><label>A</label><input id="qA"></div>
-      <div><label>B</label><input id="qB"></div>
-      <div><label>C</label><input id="qC"></div>
-      <div><label>D</label><input id="qD"></div>
+    <div id="mcqBox">
+      <div class="grid" style="margin-top:8px">
+        <div><label>A</label><input id="qA"></div>
+        <div><label>B</label><input id="qB"></div>
+        <div><label>C</label><input id="qC"></div>
+        <div><label>D</label><input id="qD"></div>
+      </div>
+      <div style="margin-top:8px"><label>Đáp án đúng</label><select id="qAns"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
     </div>
-    <div style="margin-top:8px"><label>Đáp án</label><select id="qAns"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
+    <div id="fillBox" class="hid" style="margin-top:8px"><label>Đáp án đúng (điền từ)</label><input id="qAnsText"></div>
     <div style="margin-top:8px"><label>Giải thích</label><input id="qExpl"></div>
     <button class="pri" id="qAdd" style="margin-top:8px">Lưu câu</button>
   </div>`;
   $("#adContent").innerHTML=h;
+  $("#qType").onchange=()=>{
+    const isFill=$("#qType").value==="fill";
+    $("#mcqBox").classList.toggle("hid",isFill);
+    $("#fillBox").classList.toggle("hid",!isFill);
+  };
   $("#qAdd").onclick=async()=>{
     if(!$("#qText").value.trim()){alert("Nhập nội dung");return}
-    await addDoc(collection(db,"questions"),{subject:$("#qSubj").value,grade:$("#qGrade").value,chapter:$("#qChap").value,text:$("#qText").value.trim(),options:[$("#qA").value,$("#qB").value,$("#qC").value,$("#qD").value],answer:+$("#qAns").value,explain:$("#qExpl").value});
-    $("#qText").value="";$("#qA").value="";$("#qB").value="";$("#qC").value="";$("#qD").value="";$("#qExpl").value="";
+    const type=$("#qType").value;
+    const base={subject:$("#qSubj").value,grade:$("#qGrade").value,chapter:$("#qChap").value,type,text:$("#qText").value.trim(),explain:$("#qExpl").value};
+    if(type==="fill"){
+      if(!$("#qAnsText").value.trim()){alert("Nhập đáp án điền từ");return}
+      await addDoc(collection(db,"questions"),{...base,answerText:$("#qAnsText").value.trim()});
+      $("#qAnsText").value="";
+    }else{
+      await addDoc(collection(db,"questions"),{...base,options:[$("#qA").value,$("#qB").value,$("#qC").value,$("#qD").value],answer:+$("#qAns").value});
+      $("#qA").value="";$("#qB").value="";$("#qC").value="";$("#qD").value="";
+    }
+    $("#qText").value="";$("#qExpl").value="";
   };
   $("#adContent").querySelectorAll("[data-delq]").forEach(x=>x.onclick=async()=>{
     if(confirm("Xoá câu?"))await deleteDoc(doc(db,"questions",x.dataset.delq));
@@ -495,7 +541,7 @@ function renderAdminExam(){
       <div><label>Phút</label><input id="exTime" type="number" value="15"></div>
     </div>
     <div style="margin-top:8px"><label>Chọn câu</label>
-      <select id="exQs" multiple size="8">${questions.map(q=>`<option value="${q.id}">[${q.subject} L${q.grade}] ${esc(q.text.slice(0,60))}</option>`).join("")}</select>
+      <select id="exQs" multiple size="8">${questions.map(q=>`<option value="${q.id}">[${q.subject} L${q.grade}${q.type==="fill"?" · Điền":""}] ${esc(q.text.slice(0,60))}</option>`).join("")}</select>
     </div>
     <button class="pri" id="exAdd" style="margin-top:8px">Lưu đề</button>
   </div>`;
@@ -534,7 +580,7 @@ function renderIfReady(){
 function finishStart(){
   const code=localStorage.getItem("ht_code");
   if(!code){$("#loginBox").classList.remove("hid");$("#app").classList.add("hid");return}
-  if(code===ADMIN_CODE){role="admin";me={name:"Quản trị",code:ADMIN_CODE}}
+  if(code===ADMIN_CODE && ADMIN_LINK){role="admin";me={name:"Quản trị",code:ADMIN_CODE}}
   else{
     const s=students.find(x=>x.code===code);
     if(!s){localStorage.removeItem("ht_code");$("#loginBox").classList.remove("hid");return}
